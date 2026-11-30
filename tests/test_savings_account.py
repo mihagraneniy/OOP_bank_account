@@ -1,3 +1,4 @@
+# tests/test_savings_account.py
 """Тесты для SavingsAccount.
 
 Покрытие:

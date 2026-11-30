@@ -1,3 +1,4 @@
+# exceptions/exceptions.py
 # Исключения - BaseError — базовый класс
 
 class BaseError(Exception):

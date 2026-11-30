@@ -1,3 +1,4 @@
+# tests/test_premium_account.py
 """Тесты для PremiumAccount.
 
 Покрытие:

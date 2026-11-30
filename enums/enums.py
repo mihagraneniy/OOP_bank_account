@@ -1,3 +1,4 @@
+# enums/enums.py
 from enum import Enum
 
 # Статус счета 
