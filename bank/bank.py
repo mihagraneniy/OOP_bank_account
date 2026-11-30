@@ -1,7 +1,7 @@
 import functools
 from datetime import datetime
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from client.client import Client
 
@@ -26,6 +26,7 @@ from exceptions.exceptions import (
     OperationTimeError,
 )
 
+from decorators.operation_time_guard import operation_time_guard
 from validators import BankValidator
 
 from .security_config import SecurityConfig
@@ -34,17 +35,29 @@ from .suspicious_action import SuspiciousAction
 
 class Bank:
 
+    ACCOUNT_TYPE_TO_CLASS = {
+    AccountType.DEBET: BankAccount,
+    AccountType.SAVING: SavingsAccount,
+    AccountType.PREMIUM: PremiumAccount,
+    AccountType.INVESTMENT: InvestmentAccount,
+    }
+    
+    
     def __init__(self, name: str):
         BankValidator.validate_name(name)
 
         self.name = name
 
+        self.id: UUID = uuid4()
         self._security_config = SecurityConfig()
 
         self._clients: dict[UUID, Client] = {}
         self._accounts: dict[UUID, BankAccount] = {}
         self._login_attempts: dict[UUID, int] = {}
         self._suspicious_actions: list[SuspiciousAction] = []
+
+    def owns_account(self, account: BankAccount) -> bool:
+        return self._accounts.get(account.id) is account
 
     @property
     def accounts(self):
@@ -58,28 +71,7 @@ class Bank:
     def security_config(self):
         return self._security_config
 
-    @staticmethod
-    def operation_time_guard(method):
-        """Блокирует команду банка в запрещённое время."""
-
-        @functools.wraps(method)
-        def wrapper(self, *args, **kwargs):
-            config = self.security_config
-            now = datetime.now()
-
-            if config.is_night_time(now):
-                raise OperationTimeError(
-                    f"Операция '{method.__name__}' недоступна в ночное время "
-                    f"({config.night_start_hour:02d}:00-"
-                    f"{config.night_end_hour:02d}:00), "
-                    f"сейчас {now.strftime('%H:%M')}"
-                )
-
-            return method(self, *args, **kwargs)
-
-        return wrapper
-
-    @operation_time_guard
+    @operation_time_guard("_security_config")
     def add_client(self, client: Client) -> None:
         BankValidator.validate_client(
             client,
@@ -99,7 +91,8 @@ class Bank:
         self._clients[client.id] = client
         self._login_attempts[client.id] = 0
 
-    @operation_time_guard
+    
+    @operation_time_guard("_security_config")
     def open_account(
         self,
         client: Client,
@@ -130,13 +123,15 @@ class Bank:
         if account_type == AccountType.DEBET:
             account = BankAccount(
                 registered_client,
-                currency
+                currency,
+                self._security_config
             )
 
         elif account_type == AccountType.INVESTMENT:
             account = InvestmentAccount(
                 registered_client,
-                currency
+                currency,
+                self._security_config
             )
 
         elif account_type == AccountType.SAVING:
@@ -148,6 +143,7 @@ class Bank:
             account = SavingsAccount(
                 registered_client,
                 currency,
+                self._security_config,
                 min_balance=kwargs["min_balance"],
                 monthly_interest_rate=kwargs["monthly_interest_rate"],
             )
@@ -161,6 +157,7 @@ class Bank:
             account = PremiumAccount(
                 registered_client,
                 currency,
+                self._security_config,
                 max_withdrawal=kwargs["max_withdrawal"],
                 overdraft_limit=kwargs["overdraft_limit"],
                 fixed_fee=kwargs["fixed_fee"],
@@ -176,7 +173,7 @@ class Bank:
 
         return account
 
-    @operation_time_guard
+    @operation_time_guard("_security_config")
     def close_account(self, account_id: UUID) -> bool:
         BankValidator.validate_uuid(
             account_id,
@@ -212,7 +209,7 @@ class Bank:
 
         return True
 
-    @operation_time_guard
+    @operation_time_guard("_security_config")
     def freeze_account(self, account_id: UUID) -> bool:
         BankValidator.validate_uuid(
             account_id,
@@ -238,7 +235,7 @@ class Bank:
 
         return True
 
-    @operation_time_guard
+    @operation_time_guard("_security_config")
     def unfreeze_account(self, account_id: UUID) -> bool:
         BankValidator.validate_uuid(
             account_id,
@@ -284,7 +281,7 @@ class Bank:
 
         return action
 
-    @operation_time_guard
+    @operation_time_guard("_security_config")
     def authenticate_client(
         self,
         client_id: UUID,
@@ -384,7 +381,7 @@ class Bank:
 
             if (
                 account_type is not None
-                and account.account_type != account_type
+                and type(account) is not self.ACCOUNT_TYPE_TO_CLASS[account_type]
             ):
                 continue
 

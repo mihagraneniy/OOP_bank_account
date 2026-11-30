@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import UUID
 
@@ -8,6 +7,8 @@ from enums.enums import Currency, AccountStatus
 from exceptions.exceptions import InsufficientFundsError
 from validators import BaseValidator, AccountValidator
 
+from bank.security_config import SecurityConfig
+from decorators.operation_time_guard import operation_time_guard
 
 class BankAccount(AbstractAccount):
 
@@ -23,6 +24,7 @@ class BankAccount(AbstractAccount):
         self,
         owner: Client,
         currency: Currency,
+        security_config: SecurityConfig,
         account_id: UUID | None = None
     ) -> None:
         # Проверка владельца счёта
@@ -38,7 +40,7 @@ class BankAccount(AbstractAccount):
             self.ALLOWED_CURRENCIES
         )
 
-        super().__init__(owner, account_id)
+        super().__init__(owner, security_config, account_id)
 
         self.currency = currency
 
@@ -60,13 +62,15 @@ class BankAccount(AbstractAccount):
             "Сумма",
             strict=strict
         )
-
+    
+    @operation_time_guard("_security_config")
     def deposit(self, amount: Decimal) -> None:
         """Пополняет баланс счёта."""
         self._validate_operation(amount, strict=True)
 
         self._balance += amount
-
+    
+    @operation_time_guard("_security_config")
     def withdraw(self, amount: Decimal) -> None:
         """Списывает средства со счёта."""
         self._validate_operation(amount, strict=True)

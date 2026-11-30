@@ -5,7 +5,7 @@ from .bank_account import BankAccount
 from exceptions.exceptions import InvalidOperationError, InsufficientFundsError
 from enums.enums import AssetType
 from validators import BaseValidator
-
+from decorators.operation_time_guard import operation_time_guard
 
 class InvestmentAccount(BankAccount):
 
@@ -25,9 +25,10 @@ class InvestmentAccount(BankAccount):
         self,
         owner,
         currency,
+        security_config,
         account_id=None
     ) -> None:
-        super().__init__(owner, currency, account_id)
+        super().__init__(owner, currency, security_config, account_id)
 
         self._portfolio = {
             asset: Decimal("0")

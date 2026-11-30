@@ -1,10 +1,9 @@
-
 from decimal import Decimal, ROUND_HALF_UP
 
 from .bank_account import BankAccount
 from exceptions.exceptions import InvalidOperationError
 from validators import BaseValidator
-
+from decorators.operation_time_guard import operation_time_guard
 
 class SavingsAccount(BankAccount):
 
@@ -12,11 +11,12 @@ class SavingsAccount(BankAccount):
         self,
         owner,
         currency,
+        security_config,
         min_balance: Decimal,
         monthly_interest_rate: Decimal,
         account_id=None
     ) -> None:
-        super().__init__(owner, currency, account_id)
+        super().__init__(owner, currency, security_config, account_id)
 
         # Проверка минимального остатка
         BaseValidator.validate_amount(
@@ -55,6 +55,7 @@ class SavingsAccount(BankAccount):
         self._balance += interest_amount
 
         return self._balance
+    
 
     def withdraw(self, amount: Decimal) -> None:
         """Снимает средства с учётом минимального остатка."""

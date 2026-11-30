@@ -99,15 +99,11 @@ class TransactionValidator:
                 )
 
         elif transaction_type == TransactionType.EXTERNAL_TRANSFER:
-            # Исходящий перевод: наш счет -> внешний получатель.
-            # Входящий перевод: внешний отправитель -> наш счет.
-            if (sender is None and receiver is None) or (
-                sender is not None and receiver is not None
-            ):
+            if sender is None or receiver is None:
                 raise InvalidOperationError(
-                    "Для внешнего перевода должен быть указан "
-                    "ровно один внутренний счет: sender или receiver"
+                    "Для внешнего перевода обязательны оба счета"
                 )
+            
         else:
             raise InvalidOperationError(
                 f"Неизвестный тип транзакции: {transaction_type}"
@@ -118,38 +114,31 @@ class TransactionValidator:
         transaction_type: TransactionType,
         sender: BankAccount | None,
         receiver: BankAccount | None,
-        sender_bank: str | None,
-        receiver_bank: str | None,
+        sender_bank: UUID | None,
+        receiver_bank: UUID | None,
         sender_account_number: str | None,
         receiver_account_number: str | None
     ) -> None:
-        """Проверка реквизитов внешней стороны перевода."""
+        """Проверка банковских реквизитов внешнего перевода."""
 
         if transaction_type != TransactionType.EXTERNAL_TRANSFER:
             return
 
-        if sender is not None:
-            # Исходящий перевод: внешний получатель.
-            required_details = (
-                ("receiver_bank", receiver_bank),
-                ("receiver_account_number", receiver_account_number),
-            )
-        elif receiver is not None:
-            # Входящий перевод: внешний отправитель.
-            required_details = (
-                ("sender_bank", sender_bank),
-                ("sender_account_number", sender_account_number),
-            )
-        else:
-            raise InvalidOperationError(
-                "Для внешнего перевода должен быть указан внутренний счет"
-            )
+        required_details = {
+            "sender": sender,
+            "receiver": receiver,
+            "sender_bank": sender_bank,
+            "receiver_bank": receiver_bank,
+        }
 
-        for field_name, value in required_details:
-            if not isinstance(value, str) or not value.strip():
+        for field_name, value in required_details.items():
+            if value is None:
                 raise InvalidOperationError(
                     f"Для внешнего перевода обязательно поле {field_name}"
                 )
+
+        BaseValidator.validate_type(sender_bank, UUID, "ID банка отправителя")
+        BaseValidator.validate_type(receiver_bank, UUID, "ID банка получателя")
 
     @staticmethod
     def validate_currency_consistency(

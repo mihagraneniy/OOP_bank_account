@@ -1,22 +1,22 @@
-
 from decimal import Decimal
 
 from .bank_account import BankAccount
 from exceptions.exceptions import InvalidOperationError
 from validators import BaseValidator
-
+from decorators.operation_time_guard import operation_time_guard
 
 class PremiumAccount(BankAccount):
     def __init__(
         self,
         owner,
         currency,
+        security_config,
         max_withdrawal: Decimal,
         overdraft_limit: Decimal,
         fixed_fee: Decimal,
         account_id=None
     ) -> None:
-        super().__init__(owner, currency, account_id)
+        super().__init__(owner, currency, security_config, account_id)
 
         BaseValidator.validate_amount(
             max_withdrawal, "Максимальная сумма снятия"
