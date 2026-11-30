@@ -54,6 +54,13 @@ class Transaction:
             priority=self.priority,
         )
 
+        # Указано время исполнения — значит, транзакция отложенная.
+        if (
+            self.scheduled_at is not None
+            and self.status == TransactionStatus.PENDING
+        ):
+            self.status = TransactionStatus.SCHEDULED
+
         TransactionValidator.validate_amount_and_fee(
             self.amount, self.fee
         )

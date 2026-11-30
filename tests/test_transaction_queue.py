@@ -1,5 +1,6 @@
 # tests/test_transaction_queue.py
 
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -297,3 +298,115 @@ def test_mixed_priorities_stable_order(account):
     q.add(n1)
 
     assert [q.pop_next() for _ in range(4)] == [h1, h2, n1, l1]
+
+
+# ---------------------------------------------------------
+# 6. Отложенные транзакции (scheduled_at)
+# ---------------------------------------------------------
+
+def make_scheduled_tx(account, delay, priority=TransactionPriority.NORMAL):
+    """DEPOSIT, который можно выполнить через delay от текущего момента."""
+    return Transaction(
+        transaction_type=TransactionType.DEPOSIT,
+        amount=Decimal("100"),
+        currency=Currency.RUB,
+        receiver=account,
+        priority=priority,
+        scheduled_at=datetime.now() + delay,
+    )
+
+
+def test_transaction_with_scheduled_at_becomes_scheduled(account):
+    tx = make_scheduled_tx(account, timedelta(hours=1))
+    assert tx.status == TransactionStatus.SCHEDULED
+
+
+def test_transaction_without_scheduled_at_stays_pending(account):
+    assert make_tx(account).status == TransactionStatus.PENDING
+
+
+def test_pop_next_keeps_future_transaction_in_queue(account):
+    """Время не пришло — pop_next ничего не отдаёт, но и не теряет."""
+    q = TransactionQueue()
+    tx = make_scheduled_tx(account, timedelta(hours=1))
+    q.add(tx)
+
+    assert q.pop_next() is None
+    assert len(q) == 1
+
+
+def test_pop_next_returns_future_transaction_when_time_comes(account):
+    q = TransactionQueue()
+    tx = make_scheduled_tx(account, timedelta(hours=1))
+    q.add(tx)
+
+    later = datetime.now() + timedelta(hours=2)
+
+    assert q.pop_next(now=later) is tx
+    assert len(q) == 0
+
+
+def test_pop_next_returns_past_scheduled_transaction(account):
+    q = TransactionQueue()
+    tx = make_scheduled_tx(account, timedelta(minutes=-1))
+    q.add(tx)
+
+    assert q.pop_next() is tx
+
+
+def test_pop_next_skips_future_high_and_returns_ready_low(account):
+    """Важная, но ранняя транзакция пропускает вперёд готовую."""
+    q = TransactionQueue()
+    future_high = make_scheduled_tx(
+        account, timedelta(hours=1), TransactionPriority.HIGH
+    )
+    ready_low = make_tx(account, TransactionPriority.LOW)
+    q.add(future_high)
+    q.add(ready_low)
+
+    assert q.pop_next() is ready_low
+    assert len(q) == 1
+
+    later = datetime.now() + timedelta(hours=2)
+    assert q.pop_next(now=later) is future_high
+
+
+def test_get_next_skips_future_transaction(account):
+    q = TransactionQueue()
+    future = make_scheduled_tx(account, timedelta(hours=1))
+    ready = make_tx(account, TransactionPriority.LOW)
+    q.add(future)
+    q.add(ready)
+
+    assert q.get_next() is ready
+    assert len(q) == 2
+
+
+def test_get_next_returns_none_when_nothing_ready(account):
+    q = TransactionQueue()
+    q.add(make_scheduled_tx(account, timedelta(hours=1)))
+
+    assert q.get_next() is None
+
+
+def test_popped_scheduled_transaction_can_be_processed(account):
+    """Очередь отдала транзакцию — mark_processing не должен падать."""
+    q = TransactionQueue()
+    q.add(make_scheduled_tx(account, timedelta(minutes=-1)))
+
+    tx = q.pop_next()
+    tx.mark_processing()
+
+    assert tx.status == TransactionStatus.PROCESSING
+
+
+def test_cancel_scheduled_transaction(account):
+    q = TransactionQueue()
+    tx = make_scheduled_tx(account, timedelta(hours=1))
+    q.add(tx)
+
+    assert q.cancel(tx.id) is True
+    assert tx.status == TransactionStatus.CANCELLED
+
+    later = datetime.now() + timedelta(hours=2)
+    assert q.pop_next(now=later) is None
