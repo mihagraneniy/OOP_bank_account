@@ -243,7 +243,7 @@ class TransactionValidator:
             TransactionStatus.PENDING: {
                 TransactionStatus.PROCESSING,
                 TransactionStatus.CANCELLED,
-                TransactionStatus.SCHEDULED,   #откладываем до утра
+                TransactionStatus.SCHEDULED,   # откладываем до утра
             },
             TransactionStatus.SCHEDULED: {
                 TransactionStatus.PROCESSING,

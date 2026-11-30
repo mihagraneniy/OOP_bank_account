@@ -32,11 +32,10 @@ P = TransactionPriority
 
 @pytest.fixture(autouse=True)
 def daytime():
-    """Ночной запрет не мешает: для счетов и банков всегда полдень."""
-    with patch(
-        "decorators.operation_time_guard.datetime",
-        **{"now.return_value": datetime(2025, 6, 15, 12, 0)},
-    ):
+    """Ночной запрет не мешает: для банков, счетов и процессора — полдень."""
+    noon = {"now.return_value": datetime(2025, 6, 15, 12, 0)}
+    with patch("decorators.operation_time_guard.datetime", **noon), \
+         patch("transaction.transaction_processor.datetime", **noon):
         yield
 
 
