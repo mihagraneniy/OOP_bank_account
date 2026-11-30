@@ -1,3 +1,4 @@
+# tests/test_bank_account.py
 """Тесты для BankAccount.
 
 Покрытие:

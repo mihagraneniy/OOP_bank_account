@@ -1,3 +1,4 @@
+# tests/test_client.py
 import pytest
 from datetime import date, timedelta
 from uuid import UUID, uuid4

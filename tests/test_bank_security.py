@@ -1,3 +1,4 @@
+# tests/test_bank_security.py
 
 import pytest
 from datetime import datetime
@@ -48,7 +49,8 @@ def open_account_with_balance(bank, client, amount):
 def clock_at(hour, minute=0):
     """Подменяет текущее время для проверки ночного запрета."""
     return patch(
-        "bank.bank.datetime",
+        # Время проверяет декоратор, поэтому подменяем datetime в его модуле.
+        "decorators.operation_time_guard.datetime",
         **{
             "now.return_value": datetime(2025, 6, 15, hour, minute)
         }

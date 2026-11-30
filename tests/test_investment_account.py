@@ -1,3 +1,4 @@
+# tests/test_investment_account.py
 """Тесты для InvestmentAccount.
 
 Покрытие:
