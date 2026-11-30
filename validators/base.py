@@ -51,6 +51,57 @@ class BaseValidator:
             )
 
     @staticmethod
+    def validate_decimal_range(
+        value: Decimal,
+        field_name: str = "значение",
+        *,
+        min_value: Decimal | int | None = None,
+        max_value: Decimal | int | None = None
+    ) -> None:
+        """Проверяет, что Decimal конечен и лежит в границах (включительно)."""
+        BaseValidator.validate_finite(value, field_name)
+
+        if min_value is not None and value < min_value:
+            raise InvalidOperationError(
+                f"{field_name} должно быть не меньше {min_value}, "
+                f"передано {value}"
+            )
+
+        if max_value is not None and value > max_value:
+            raise InvalidOperationError(
+                f"{field_name} должно быть не больше {max_value}, "
+                f"передано {value}"
+            )
+
+    @staticmethod
+    def validate_int(
+        value: int,
+        field_name: str = "значение",
+        *,
+        min_value: int | None = None,
+        max_value: int | None = None
+    ) -> None:
+        """Проверяет, что значение — целое число (не bool) в границах."""
+        # bool — подкласс int (True == 1), поэтому отсекаем его явно.
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise InvalidOperationError(
+                f"{field_name} должно быть целым числом, "
+                f"получен тип {type(value).__name__}"
+            )
+
+        if min_value is not None and value < min_value:
+            raise InvalidOperationError(
+                f"{field_name} должно быть не меньше {min_value}, "
+                f"передано {value}"
+            )
+
+        if max_value is not None and value > max_value:
+            raise InvalidOperationError(
+                f"{field_name} должно быть не больше {max_value}, "
+                f"передано {value}"
+            )
+
+    @staticmethod
     def validate_amount(
         value: Decimal,
         field_name: str = "сумма",
