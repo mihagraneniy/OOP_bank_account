@@ -69,6 +69,9 @@ class TransactionProcessor:
             except BaseError as exc:
                 # Бизнес-ошибка (нет денег, счёт заморожен, ночь...):
                 # повтор не поможет — сразу фиксируем отказ.
+                # Ловим именно BaseError, а не TransactionError: ошибки
+                # счетов (BankAccountError) и банка (BankError) тоже
+                # должны переводить транзакцию в FAILED.
                 # Порядок except важен: TemporaryTransactionError тоже
                 # наследник BaseError, поэтому он стоит выше.
                 # str(exc) у ошибок проекта — "code: <Класс>, message: <текст>",

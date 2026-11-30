@@ -56,10 +56,17 @@ class OperationTimeError(BankError):
     pass
 
 
-#Транзакции
-class TransactionStatusError(BaseError):
+# Исключения - TransactionError — базовый класс для транзакций
+class TransactionError(BaseError):
+    """Базовое исключение для транзакций и их обработки."""
     pass
 
-class TemporaryTransactionError(BaseError):
+
+class TransactionStatusError(TransactionError):
+    """Недопустимый переход между статусами транзакции."""
+    pass
+
+
+class TemporaryTransactionError(TransactionError):
     """Временная ошибка, допускающая повторную обработку."""
     pass
