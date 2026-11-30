@@ -21,7 +21,7 @@ class Transaction:
     transaction_type: TransactionType
     amount: Decimal
     currency: Currency
-
+    
     sender: BankAccount | None = None
     receiver: BankAccount | None = None
 
@@ -32,6 +32,7 @@ class Transaction:
     receiver_account_number: str | None = None
 
     # Поля со значениями по умолчанию:
+    attempt_count: int = field(default=0, init=False)
     id: UUID = field(default_factory=uuid4)
     fee: Decimal = Decimal("0")
     status: TransactionStatus = TransactionStatus.PENDING
@@ -87,10 +88,14 @@ class Transaction:
             self.scheduled_at,
             self.processed_at,
         )
+        
 
-
+    
 
     # Жизненный цикл транзакции 
+    def increment_attempt(self) -> None:
+        self.attempt_count += 1
+
     def mark_processing(self) -> None:
         TransactionValidator.validate_status_transition(
             self.status,
