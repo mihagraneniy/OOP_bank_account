@@ -1,5 +1,3 @@
-import functools
-from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -23,7 +21,6 @@ from exceptions.exceptions import (
     AccountNotFoundError,
     AuthenticationError,
     ClientBlockedError,
-    OperationTimeError,
 )
 
 from decorators.operation_time_guard import operation_time_guard
@@ -124,14 +121,14 @@ class Bank:
             account = BankAccount(
                 registered_client,
                 currency,
-                self._security_config
+                security_config=self._security_config
             )
 
         elif account_type == AccountType.INVESTMENT:
             account = InvestmentAccount(
                 registered_client,
                 currency,
-                self._security_config
+                security_config=self._security_config
             )
 
         elif account_type == AccountType.SAVING:
@@ -143,7 +140,7 @@ class Bank:
             account = SavingsAccount(
                 registered_client,
                 currency,
-                self._security_config,
+                security_config=self._security_config,
                 min_balance=kwargs["min_balance"],
                 monthly_interest_rate=kwargs["monthly_interest_rate"],
             )
@@ -157,7 +154,7 @@ class Bank:
             account = PremiumAccount(
                 registered_client,
                 currency,
-                self._security_config,
+                security_config=self._security_config,
                 max_withdrawal=kwargs["max_withdrawal"],
                 overdraft_limit=kwargs["overdraft_limit"],
                 fixed_fee=kwargs["fixed_fee"],

@@ -13,8 +13,8 @@ class AbstractAccount(ABC):
     def __init__(
         self,
         owner,
-        security_config: SecurityConfig,
-        account_id: UUID | None = None
+        account_id: UUID | None = None,
+        security_config: SecurityConfig | None = None
     ) -> None:
         if account_id is not None:
             BaseValidator.validate_uuid(account_id, "ID счёта")
@@ -23,7 +23,11 @@ class AbstractAccount(ABC):
         self._balance = Decimal("0")
         self._status = AccountStatus.ACTIVE
         self.owner = owner
-        self._security_config = security_config
+        # Если конфиг не передали, используем настройки по умолчанию.
+        self._security_config = (
+            security_config if security_config is not None
+            else SecurityConfig()
+        )
 
     @property
     def id(self) -> UUID:

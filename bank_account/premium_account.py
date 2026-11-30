@@ -10,13 +10,18 @@ class PremiumAccount(BankAccount):
         self,
         owner,
         currency,
-        security_config,
         max_withdrawal: Decimal,
         overdraft_limit: Decimal,
         fixed_fee: Decimal,
-        account_id=None
+        account_id=None,
+        security_config=None
     ) -> None:
-        super().__init__(owner, currency, security_config, account_id)
+        super().__init__(
+            owner,
+            currency,
+            account_id=account_id,
+            security_config=security_config
+        )
 
         BaseValidator.validate_amount(
             max_withdrawal, "Максимальная сумма снятия"

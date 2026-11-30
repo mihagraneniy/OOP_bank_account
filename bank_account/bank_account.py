@@ -24,8 +24,8 @@ class BankAccount(AbstractAccount):
         self,
         owner: Client,
         currency: Currency,
-        security_config: SecurityConfig,
-        account_id: UUID | None = None
+        account_id: UUID | None = None,
+        security_config: SecurityConfig | None = None
     ) -> None:
         # Проверка владельца счёта
         BaseValidator.validate_type(
@@ -40,7 +40,11 @@ class BankAccount(AbstractAccount):
             self.ALLOWED_CURRENCIES
         )
 
-        super().__init__(owner, security_config, account_id)
+        super().__init__(
+            owner,
+            account_id=account_id,
+            security_config=security_config
+        )
 
         self.currency = currency
 

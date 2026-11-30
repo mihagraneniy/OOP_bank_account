@@ -11,12 +11,17 @@ class SavingsAccount(BankAccount):
         self,
         owner,
         currency,
-        security_config,
         min_balance: Decimal,
         monthly_interest_rate: Decimal,
-        account_id=None
+        account_id=None,
+        security_config=None
     ) -> None:
-        super().__init__(owner, currency, security_config, account_id)
+        super().__init__(
+            owner,
+            currency,
+            account_id=account_id,
+            security_config=security_config
+        )
 
         # Проверка минимального остатка
         BaseValidator.validate_amount(

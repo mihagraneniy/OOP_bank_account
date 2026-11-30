@@ -25,10 +25,15 @@ class InvestmentAccount(BankAccount):
         self,
         owner,
         currency,
-        security_config,
-        account_id=None
+        account_id=None,
+        security_config=None
     ) -> None:
-        super().__init__(owner, currency, security_config, account_id)
+        super().__init__(
+            owner,
+            currency,
+            account_id=account_id,
+            security_config=security_config
+        )
 
         self._portfolio = {
             asset: Decimal("0")
