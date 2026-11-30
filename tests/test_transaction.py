@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
@@ -144,33 +145,67 @@ def test_create_internal_transfer(account, second_account):
     assert transaction.receiver is second_account
 
 
-def test_create_outgoing_external_transfer(account):
+def test_create_external_transfer(account, second_account):
+    """Внешний перевод: оба счёта и ID обоих банков."""
+    sender_bank_id = uuid4()
+    receiver_bank_id = uuid4()
+
     transaction = Transaction(
         transaction_type=TransactionType.EXTERNAL_TRANSFER,
         amount=Decimal("750.00"),
         currency=Currency.RUB,
         sender=account,
-        receiver_bank="Другой банк",
-        receiver_account_number="12345678901234567890",
+        receiver=second_account,
+        sender_bank=sender_bank_id,
+        receiver_bank=receiver_bank_id,
     )
 
     assert transaction.sender is account
-    assert transaction.receiver is None
-    assert transaction.receiver_bank == "Другой банк"
+    assert transaction.receiver is second_account
+    assert transaction.sender_bank == sender_bank_id
+    assert transaction.receiver_bank == receiver_bank_id
 
 
-def test_create_incoming_external_transfer(account):
-    transaction = Transaction(
-        transaction_type=TransactionType.EXTERNAL_TRANSFER,
-        amount=Decimal("750.00"),
-        currency=Currency.RUB,
-        receiver=account,
-        sender_bank="Другой банк",
-        sender_account_number="98765432109876543210",
-    )
+def test_external_transfer_requires_both_accounts(account):
+    """Без счёта получателя внешний перевод не создаётся."""
+    with pytest.raises(InvalidOperationError):
+        Transaction(
+            transaction_type=TransactionType.EXTERNAL_TRANSFER,
+            amount=Decimal("750.00"),
+            currency=Currency.RUB,
+            sender=account,
+            sender_bank=uuid4(),
+            receiver_bank=uuid4(),
+        )
 
-    assert transaction.sender is None
-    assert transaction.receiver is account
+
+def test_external_transfer_requires_both_bank_ids(account, second_account):
+    """Без ID банка получателя внешний перевод не создаётся."""
+    with pytest.raises(InvalidOperationError):
+        Transaction(
+            transaction_type=TransactionType.EXTERNAL_TRANSFER,
+            amount=Decimal("750.00"),
+            currency=Currency.RUB,
+            sender=account,
+            receiver=second_account,
+            sender_bank=uuid4(),
+        )
+
+
+def test_external_transfer_rejects_bank_name_instead_of_id(
+    account, second_account
+):
+    """Банк задаётся UUID, а не названием."""
+    with pytest.raises(InvalidOperationError):
+        Transaction(
+            transaction_type=TransactionType.EXTERNAL_TRANSFER,
+            amount=Decimal("750.00"),
+            currency=Currency.RUB,
+            sender=account,
+            receiver=second_account,
+            sender_bank=uuid4(),
+            receiver_bank="Другой банк",
+        )
 
 
 @pytest.mark.parametrize("amount", [Decimal("0"), Decimal("-100")])

@@ -24,8 +24,9 @@ class Transaction:
     sender: BankAccount | None = None
     receiver: BankAccount | None = None
 
-    sender_bank: str | None = None
-    receiver_bank: str | None = None
+    # ID банков (Bank.id) — обязательны для внешнего перевода.
+    sender_bank: UUID | None = None
+    receiver_bank: UUID | None = None
     sender_account_number: str | None = None
     receiver_account_number: str | None = None
 
