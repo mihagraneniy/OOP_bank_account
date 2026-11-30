@@ -393,3 +393,42 @@ def test_external_transfer_bank_id_mismatch_fails(
 
     assert_failed(tx, "не совпадает")
     assert sender.balance == Decimal("2000")
+
+
+# ---------------------------------------------------------------------
+# 5. Поиск банков для очереди
+# ---------------------------------------------------------------------
+
+def test_resolve_banks_for_internal_transfer(
+    processor, bank, other_bank, registered_client
+):
+    sender = open_account(bank, registered_client, "100")
+    receiver = open_account(bank, registered_client)
+    tx = make_tx(
+        TransactionType.INTERNAL_TRANSFER, "10",
+        sender=sender, receiver=receiver,
+    )
+
+    assert processor._resolve_banks(tx, [bank, other_bank]) == (bank, bank)
+
+
+def test_resolve_banks_for_external_transfer(
+    processor, bank, other_bank, registered_client
+):
+    sender = open_account(bank, registered_client, "100")
+    receiver = open_account(other_bank, registered_client)
+    tx = make_external_tx(sender, receiver, "10", bank, other_bank)
+
+    assert processor._resolve_banks(tx, [bank, other_bank]) == (
+        bank, other_bank
+    )
+
+
+def test_resolve_banks_unknown_bank_gives_none(
+    processor, bank, registered_client
+):
+    """Банка нет в списке — None, а не ошибка."""
+    account = open_account(bank, registered_client)
+    tx = make_tx(TransactionType.DEPOSIT, "10", receiver=account)
+
+    assert processor._resolve_banks(tx, []) == (None, None)

@@ -1,6 +1,7 @@
 # transaction/transaction_processor.py
 
 from decimal import ROUND_HALF_UP, Decimal
+from uuid import UUID
 
 from bank.bank import Bank
 from bank_account.bank_account import BankAccount
@@ -8,6 +9,7 @@ from enums.enums import TransactionStatus, TransactionType
 from transaction.currency_converter import CurrencyConverter
 from transaction.processor_config import ProcessorConfig
 from transaction.transaction import Transaction
+from transaction.transaction_queue import TransactionQueue
 from validators import AccountValidator, BaseValidator
 
 from exceptions.exceptions import (
@@ -87,6 +89,99 @@ class TransactionProcessor:
                 transaction.mark_completed()
                 return
 
+    # ------------------------------------------------------------------
+    # Обработка всей очереди
+    # ------------------------------------------------------------------
+
+    def process_queue(
+        self,
+        queue: TransactionQueue,
+        banks: list[Bank],
+    ) -> dict:
+        """Обрабатывает все готовые транзакции из очереди.
+
+        banks — банки, среди которых ищем счета транзакций.
+        Одна упавшая транзакция не останавливает остальные.
+
+        Возвращает отчёт:
+            completed — выполненные (в порядке обработки);
+            failed    — завершённые с ошибкой (причина в reason);
+            skipped   — те, что process не смог даже начать;
+            remaining — сколько осталось в очереди (отложенные).
+        """
+        report: dict = {
+            "completed": [],
+            "failed": [],
+            "skipped": [],
+            "remaining": 0,
+        }
+
+        while True:
+            transaction = queue.pop_next()
+            if transaction is None:
+                break
+
+            sender_bank, receiver_bank = self._resolve_banks(transaction, banks)
+
+            try:
+                self.process(transaction, sender_bank, receiver_bank)
+            except BaseError:
+                # Ошибка ДО начала обработки: неверный статус,
+                # время отложенной не пришло, неизвестный тип.
+                report["skipped"].append(transaction)
+                continue
+
+            if transaction.status == TransactionStatus.COMPLETED:
+                report["completed"].append(transaction)
+            else:
+                report["failed"].append(transaction)
+
+        report["remaining"] = len(queue)
+        return report
+
+    def _resolve_banks(
+        self,
+        transaction: Transaction,
+        banks: list[Bank],
+    ) -> tuple[Bank | None, Bank | None]:
+        """Находит банки отправителя и получателя.
+
+        Внешний перевод — по ID банков, записанным в транзакции.
+        Остальные — по тому, какому банку принадлежит счёт.
+        Не нашли — None: обработчик сам выдаст понятную ошибку.
+        """
+        if transaction.transaction_type == TransactionType.EXTERNAL_TRANSFER:
+            return (
+                self._find_bank_by_id(banks, transaction.sender_bank),
+                self._find_bank_by_id(banks, transaction.receiver_bank),
+            )
+
+        return (
+            self._find_bank_by_account(banks, transaction.sender),
+            self._find_bank_by_account(banks, transaction.receiver),
+        )
+
+    @staticmethod
+    def _find_bank_by_id(
+        banks: list[Bank],
+        bank_id: UUID | None,
+    ) -> Bank | None:
+        for bank in banks:
+            if bank.id == bank_id:
+                return bank
+        return None
+
+    @staticmethod
+    def _find_bank_by_account(
+        banks: list[Bank],
+        account: BankAccount | None,
+    ) -> Bank | None:
+        if account is None:
+            return None
+        for bank in banks:
+            if bank.owns_account(account):
+                return bank
+        return None
 
     # ------------------------------------------------------------------
     # Обработчики. У всех одинаковые параметры — так их можно держать
