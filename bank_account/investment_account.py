@@ -6,7 +6,6 @@ from .bank_account import BankAccount
 from exceptions.exceptions import InvalidOperationError, InsufficientFundsError
 from enums.enums import AssetType
 from validators import BaseValidator
-from decorators.operation_time_guard import operation_time_guard
 
 class InvestmentAccount(BankAccount):
 

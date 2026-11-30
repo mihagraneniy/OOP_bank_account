@@ -53,14 +53,22 @@ class BankAccount(AbstractAccount):
         """Проверяет возможность выполнения операций со счётом."""
         AccountValidator.validate_account_status(self.status)
     
-    @operation_time_guard("_security_config")
+    @operation_time_guard("_security_config", "движение средств по счёту")
     def _validate_operation(
         self,
         amount: Decimal,
         *,
         strict: bool = True
     ) -> None:
-        """Проверяет статус счёта и корректность суммы операции."""
+        """Общая проверка перед любой денежной операцией со счётом.
+
+        - ночной запрет (декоратор operation_time_guard);
+        - статус счёта (не заморожен, не закрыт);
+        - корректность суммы.
+
+        Через этот метод идут deposit/withdraw всех типов счетов
+        и invest, поэтому ночной запрет действует на все.
+        """
         self._check_status()
 
         BaseValidator.validate_amount(

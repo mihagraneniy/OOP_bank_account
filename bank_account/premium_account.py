@@ -4,7 +4,6 @@ from decimal import Decimal
 from .bank_account import BankAccount
 from exceptions.exceptions import InvalidOperationError
 from validators import BaseValidator
-from decorators.operation_time_guard import operation_time_guard
 
 class PremiumAccount(BankAccount):
     def __init__(
