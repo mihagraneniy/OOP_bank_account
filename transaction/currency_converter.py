@@ -47,14 +47,14 @@ class CurrencyConverter:
             "Сумма конвертации",
             strict=True
         )
-
+        
+        if source_currency == target_currency:
+            return amount
+        
         # Получаем курсы валют.
         source_rate = self._get_rate(source_currency)
         target_rate = self._get_rate(target_currency)
         
-        if source_rate == target_rate:
-            return amount
-
         # Конвертируем сумму.
         result = amount * (target_rate / source_rate)
 
