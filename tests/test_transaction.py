@@ -259,6 +259,75 @@ def test_transaction_rejects_currency_mismatch(account):
         )
 
 
+# ---------- Валюта: транзакция в валюте списания ----------
+
+@pytest.fixture
+def usd_account(make_client):
+    """Долларовый счёт другого клиента."""
+    owner = make_client(
+        name="Джон Смит",
+        email="john@example.com",
+        phone="+79990001124",
+    )
+    return BankAccount(owner=owner, currency=Currency.USD)
+
+
+def test_internal_transfer_allows_receiver_in_other_currency(
+    account, usd_account
+):
+    """RUB -> USD: транзакция в валюте отправителя, конвертирует процессор."""
+    transaction = Transaction(
+        transaction_type=TransactionType.INTERNAL_TRANSFER,
+        amount=Decimal("1000"),
+        currency=Currency.RUB,
+        sender=account,
+        receiver=usd_account,
+    )
+
+    assert transaction.currency == Currency.RUB
+    assert transaction.receiver.currency == Currency.USD
+
+
+def test_external_transfer_allows_receiver_in_other_currency(
+    account, usd_account
+):
+    transaction = Transaction(
+        transaction_type=TransactionType.EXTERNAL_TRANSFER,
+        amount=Decimal("1000"),
+        currency=Currency.RUB,
+        sender=account,
+        receiver=usd_account,
+        sender_bank=uuid4(),
+        receiver_bank=uuid4(),
+    )
+
+    assert transaction.receiver is usd_account
+
+
+def test_transfer_rejects_currency_different_from_sender(
+    account, usd_account
+):
+    """Валюта транзакции должна совпадать с валютой счёта отправителя."""
+    with pytest.raises(InvalidOperationError, match="sender"):
+        Transaction(
+            transaction_type=TransactionType.INTERNAL_TRANSFER,
+            amount=Decimal("10"),
+            currency=Currency.USD,
+            sender=account,
+            receiver=usd_account,
+        )
+
+
+def test_withdrawal_rejects_currency_mismatch(account):
+    with pytest.raises(InvalidOperationError, match="sender"):
+        Transaction(
+            transaction_type=TransactionType.WITHDRAWAL,
+            amount=Decimal("100"),
+            currency=Currency.USD,
+            sender=account,
+        )
+
+
 def test_external_transfer_requires_bank_details(account):
     with pytest.raises(InvalidOperationError):
         Transaction(

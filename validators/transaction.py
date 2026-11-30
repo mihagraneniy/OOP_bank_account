@@ -147,20 +147,27 @@ class TransactionValidator:
         sender: BankAccount | None,
         receiver: BankAccount | None
     ) -> None:
-        """Проверка совпадения валюты транзакции с валютой счетов."""
+        """Валюта транзакции — валюта списания.
 
-        for field_name, account in (
-            ("sender", sender),
-            ("receiver", receiver)
-        ):
-            if (
-                account is not None
-                and account.currency != transaction_currency
-            ):
-                raise InvalidOperationError(
-                    f"Валюта {field_name} ({account.currency}) не совпадает "
-                    f"с валютой транзакции ({transaction_currency})"
-                )
+        - Есть отправитель: валюта транзакции = валюта счёта sender.
+          Счёт получателя может быть в другой валюте — сумму
+          конвертирует TransactionProcessor.
+        - Нет отправителя (пополнение): валюта транзакции = валюта
+          счёта receiver.
+        """
+
+        if sender is not None:
+            field_name, account = "sender", sender
+        elif receiver is not None:
+            field_name, account = "receiver", receiver
+        else:
+            return
+
+        if account.currency != transaction_currency:
+            raise InvalidOperationError(
+                f"Валюта {field_name} ({account.currency}) не совпадает "
+                f"с валютой транзакции ({transaction_currency})"
+            )
 
     @staticmethod
     def validate_temporal_fields(
