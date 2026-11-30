@@ -22,6 +22,9 @@ htmlcov/
 .vscode/
 *.swp
 
+# tasks
+.tasks/
+
 # ОС
 .DS_Store
 Thumbs.db

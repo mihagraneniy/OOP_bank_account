@@ -52,7 +52,8 @@ class BankAccount(AbstractAccount):
     def _check_status(self) -> None:
         """Проверяет возможность выполнения операций со счётом."""
         AccountValidator.validate_account_status(self.status)
-
+    
+    @operation_time_guard("_security_config")
     def _validate_operation(
         self,
         amount: Decimal,
@@ -68,14 +69,13 @@ class BankAccount(AbstractAccount):
             strict=strict
         )
     
-    @operation_time_guard("_security_config")
     def deposit(self, amount: Decimal) -> None:
         """Пополняет баланс счёта."""
         self._validate_operation(amount, strict=True)
 
         self._balance += amount
     
-    @operation_time_guard("_security_config")
+
     def withdraw(self, amount: Decimal) -> None:
         """Списывает средства со счёта."""
         self._validate_operation(amount, strict=True)

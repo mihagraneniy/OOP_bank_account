@@ -59,3 +59,7 @@ class OperationTimeError(BankError):
 #Транзакции
 class TransactionStatusError(BankError):
     pass
+
+class TemporaryTransactionError(BankError):
+    """Временная ошибка, допускающая повторную обработку."""
+    pass
