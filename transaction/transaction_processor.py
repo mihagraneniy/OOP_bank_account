@@ -1,5 +1,12 @@
 # transaction/transaction_processor.py
 
+from bank.bank import Bank
+from bank_account.bank_account import BankAccount
+from exceptions.exceptions import InvalidOperationError
+
+from transaction.currency_converter import CurrencyConverter
+from transaction.processor_config import ProcessorConfig
+from transaction.transaction import Transaction
 
 
 class TransactionProcessor:
