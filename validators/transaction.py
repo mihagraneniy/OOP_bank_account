@@ -243,16 +243,17 @@ class TransactionValidator:
             TransactionStatus.PENDING: {
                 TransactionStatus.PROCESSING,
                 TransactionStatus.CANCELLED,
+                TransactionStatus.SCHEDULED,   #откладываем до утра
             },
             TransactionStatus.SCHEDULED: {
                 TransactionStatus.PROCESSING,
                 TransactionStatus.CANCELLED,
+                TransactionStatus.SCHEDULED,   # переносим ещё раз
             },
             TransactionStatus.PROCESSING: {
                 TransactionStatus.COMPLETED,
                 TransactionStatus.FAILED,
             },
-
         }
 
         if new_status not in allowed_transitions.get(current_status, set()):

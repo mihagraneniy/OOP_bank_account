@@ -23,7 +23,7 @@ htmlcov/
 *.swp
 
 # tasks
-.tasks/
+tasks/
 
 # ОС
 .DS_Store
