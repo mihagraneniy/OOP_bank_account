@@ -1,9 +1,9 @@
 # tests/test_transaction_processor.py
-"""Тесты для TransactionProcessor.
+"""Тесты для TransactionProcessor.process.
 
-Обработчики (_process_deposit и т.д.) пока заглушки, поэтому логику
-process — статусы, повторы, фиксацию ошибок — проверяем, подменяя
-обработчик в табличке _handlers своей функцией.
+Логику process — статусы, повторы, фиксацию ошибок — проверяем,
+подменяя обработчик в табличке _handlers своей функцией.
+Сами обработчики с настоящими счетами — в test_transaction_handlers.py.
 """
 
 from decimal import Decimal

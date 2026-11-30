@@ -1,11 +1,14 @@
 # transaction/transaction_processor.py
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from bank.bank import Bank
 from bank_account.bank_account import BankAccount
 from enums.enums import TransactionStatus, TransactionType
 from transaction.currency_converter import CurrencyConverter
 from transaction.processor_config import ProcessorConfig
 from transaction.transaction import Transaction
+from validators import AccountValidator, BaseValidator
 
 from exceptions.exceptions import (
     BaseError,
@@ -15,6 +18,8 @@ from exceptions.exceptions import (
 
 
 class TransactionProcessor:
+    # Деньги округляем до копеек.
+    _QUANT = Decimal("0.01")
 
     def __init__(
         self,
@@ -83,13 +88,24 @@ class TransactionProcessor:
                 return
 
 
+    # ------------------------------------------------------------------
+    # Обработчики. У всех одинаковые параметры — так их можно держать
+    # в одной табличке _handlers. Каждый берёт только то, что ему нужно.
+    # ------------------------------------------------------------------
+
     def _process_deposit(
         self,
         transaction: Transaction,
         sender_bank: Bank | None,
         receiver_bank: Bank | None
     ) -> None:
-        pass
+        """Пополнение: деньги приходят на счёт receiver."""
+        bank = self._require_bank(receiver_bank, "receiver_bank")
+        receiver = self._require_account(transaction.receiver, "receiver")
+
+        self._validate_account_ownership(bank, receiver, "receiver")
+
+        receiver.deposit(transaction.amount)
 
     def _process_withdrawal(
         self,
@@ -97,7 +113,15 @@ class TransactionProcessor:
         sender_bank: Bank | None,
         receiver_bank: Bank | None
     ) -> None:
-        pass
+        """Снятие: деньги уходят со счёта sender."""
+        bank = self._require_bank(sender_bank, "sender_bank")
+        sender = self._require_account(transaction.sender, "sender")
+
+        self._validate_account_ownership(bank, sender, "sender")
+
+        # Правила «нельзя в минус (кроме премиум)» и «нельзя
+        # с замороженного» проверяет сам withdraw.
+        sender.withdraw(transaction.amount)
 
     def _process_internal_transfer(
         self,
@@ -105,7 +129,21 @@ class TransactionProcessor:
         sender_bank: Bank | None,
         receiver_bank: Bank | None
     ) -> None:
-        pass
+        """Перевод внутри одного банка, без комиссии."""
+        bank = self._require_bank(sender_bank, "sender_bank")
+
+        if receiver_bank is not None and receiver_bank is not bank:
+            raise InvalidOperationError(
+                "Для внутреннего перевода оба счёта должны быть в одном банке"
+            )
+
+        sender = self._require_account(transaction.sender, "sender")
+        receiver = self._require_account(transaction.receiver, "receiver")
+
+        self._validate_account_ownership(bank, sender, "sender")
+        self._validate_account_ownership(bank, receiver, "receiver")
+
+        self._transfer(sender, receiver, transaction.amount, fee=Decimal("0"))
 
     def _process_external_transfer(
         self,
@@ -113,7 +151,105 @@ class TransactionProcessor:
         sender_bank: Bank | None,
         receiver_bank: Bank | None
     ) -> None:
-        pass
+        """Перевод в другой банк, с комиссией за счёт отправителя."""
+        from_bank = self._require_bank(sender_bank, "sender_bank")
+        to_bank = self._require_bank(receiver_bank, "receiver_bank")
+
+        if from_bank is to_bank:
+            raise InvalidOperationError(
+                "Для внешнего перевода банки должны быть разными"
+            )
+
+        # В транзакции записаны ID банков — они должны совпадать
+        # с банками, которые передали в процессор.
+        if transaction.sender_bank != from_bank.id:
+            raise InvalidOperationError(
+                "sender_bank транзакции не совпадает с переданным банком"
+            )
+        if transaction.receiver_bank != to_bank.id:
+            raise InvalidOperationError(
+                "receiver_bank транзакции не совпадает с переданным банком"
+            )
+
+        sender = self._require_account(transaction.sender, "sender")
+        receiver = self._require_account(transaction.receiver, "receiver")
+
+        self._validate_account_ownership(from_bank, sender, "sender")
+        self._validate_account_ownership(to_bank, receiver, "receiver")
+
+        fee = self._calculate_external_fee(transaction.amount)
+        transaction.fee = fee
+
+        self._transfer(sender, receiver, transaction.amount, fee=fee)
+
+    # ------------------------------------------------------------------
+    # Общие шаги
+    # ------------------------------------------------------------------
+
+    def _transfer(
+        self,
+        sender: BankAccount,
+        receiver: BankAccount,
+        amount: Decimal,
+        *,
+        fee: Decimal
+    ) -> None:
+        """Перевод между счетами: снять, сконвертировать, зачислить.
+
+        Порядок важен, чтобы деньги не «испарились»:
+        1. всё, что можно проверить заранее, проверяем ДО списания;
+        2. списываем сумму + комиссию в валюте отправителя;
+        3. зачисляем сконвертированную сумму (без комиссии);
+        4. если зачисление всё же упало — возвращаем деньги отправителю.
+        """
+        # 1. Проверки до движения денег.
+        AccountValidator.validate_account_status(receiver.status)
+        converted = self.currency_converter.convert(
+            amount,
+            sender.currency,
+            receiver.currency,
+        )
+
+        # 2. Списание.
+        sender.withdraw(amount + fee)
+
+        # 3-4. Зачисление с откатом.
+        try:
+            receiver.deposit(converted)
+        except BaseError:
+            sender.deposit(amount + fee)
+            raise
+
+    def _calculate_external_fee(self, amount: Decimal) -> Decimal:
+        """Комиссия = сумма × ставка, округлённая до копеек."""
+        fee = amount * self.config.external_transfer_fee_rate
+        return fee.quantize(self._QUANT, rounding=ROUND_HALF_UP)
+
+    @staticmethod
+    def _require_bank(bank: Bank | None, field_name: str) -> Bank:
+        """Банк обязателен для операции — иначе понятная ошибка."""
+        if bank is None:
+            raise InvalidOperationError(
+                f"Для этой операции нужно передать {field_name}"
+            )
+        BaseValidator.validate_type(bank, Bank, field_name)
+        return bank
+
+    @staticmethod
+    def _require_account(
+        account: BankAccount | None,
+        field_name: str
+    ) -> BankAccount:
+        """Счёт обязателен для операции — иначе понятная ошибка.
+
+        Transaction уже проверяет наличие счетов по типу, это
+        страховка (и подсказка для mypy, что дальше не None).
+        """
+        if account is None:
+            raise InvalidOperationError(
+                f"В транзакции не указан счёт {field_name}"
+            )
+        return account
 
     def _validate_account_ownership(
         self,
