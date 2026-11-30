@@ -161,6 +161,22 @@ class Transaction:
         )
 
 
+    def reschedule(self, scheduled_at: datetime) -> None:
+        """Откладывает транзакцию до времени scheduled_at.
+
+        Используется, когда выполнить её сейчас нельзя
+        (например, ночью): очередь вернёт её, когда время придёт.
+        """
+        TransactionValidator.validate_status_transition(
+            self.status,
+            TransactionStatus.SCHEDULED,
+        )
+        BaseValidator.validate_datetime(scheduled_at, "scheduled_at")
+
+        self.scheduled_at = scheduled_at
+        self.status = TransactionStatus.SCHEDULED
+
+
     def cancel(self) -> None:
         TransactionValidator.validate_status_transition(
             self.status,

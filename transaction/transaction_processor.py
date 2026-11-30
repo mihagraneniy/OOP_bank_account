@@ -1,9 +1,11 @@
 # transaction/transaction_processor.py
 
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from bank.bank import Bank
+from bank.security_config import SecurityConfig
 from bank_account.bank_account import BankAccount
 from enums.enums import TransactionStatus, TransactionType
 from transaction.currency_converter import CurrencyConverter
@@ -107,12 +109,14 @@ class TransactionProcessor:
             completed — выполненные (в порядке обработки);
             failed    — завершённые с ошибкой (причина в reason);
             skipped   — те, что process не смог даже начать;
+            postponed — отложенные до утра, потому что сейчас ночь;
             remaining — сколько осталось в очереди (отложенные).
         """
         report: dict = {
             "completed": [],
             "failed": [],
             "skipped": [],
+            "postponed": [],
             "remaining": 0,
         }
 
@@ -122,6 +126,24 @@ class TransactionProcessor:
                 break
 
             sender_bank, receiver_bank = self._resolve_banks(transaction, banks)
+
+            # Ночь? Проверяем ДО process, пока статус ещё не PROCESSING:
+            # из PROCESSING в «ожидание» уже не вернуться.
+            now = datetime.now()
+            night_config = self._night_config(sender_bank, receiver_bank, now)
+            if night_config is not None:
+                try:
+                    transaction.reschedule(
+                        self._next_morning(night_config, now)
+                    )
+                except BaseError:
+                    report["skipped"].append(transaction)
+                    continue
+                # Возвращаем в очередь. Она SCHEDULED, поэтому
+                # pop_next не отдаст её до утра — бесконечного цикла нет.
+                queue.add(transaction)
+                report["postponed"].append(transaction)
+                continue
 
             try:
                 self.process(transaction, sender_bank, receiver_bank)
@@ -182,6 +204,31 @@ class TransactionProcessor:
             if bank.owns_account(account):
                 return bank
         return None
+
+    @staticmethod
+    def _night_config(
+        sender_bank: Bank | None,
+        receiver_bank: Bank | None,
+        now: datetime,
+    ) -> SecurityConfig | None:
+        """Если хоть у одного банка транзакции сейчас ночь —
+        возвращает его настройки, иначе None."""
+        for bank in (sender_bank, receiver_bank):
+            if bank is not None and bank.security_config.is_night_time(now):
+                return bank.security_config
+        return None
+
+    @staticmethod
+    def _next_morning(config: SecurityConfig, now: datetime) -> datetime:
+        """Ближайший момент, когда ночь закончится."""
+        morning = now.replace(
+            hour=config.night_end_hour, minute=0, second=0, microsecond=0
+        )
+        # Ночь перешла через полночь (например, 23:30 при ночи 23–05):
+        # «сегодня 05:00» уже прошло — значит, утро завтра.
+        if morning <= now:
+            morning += timedelta(days=1)
+        return morning
 
     # ------------------------------------------------------------------
     # Обработчики. У всех одинаковые параметры — так их можно держать
