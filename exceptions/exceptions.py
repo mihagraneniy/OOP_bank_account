@@ -1,72 +1,114 @@
 # exceptions/exceptions.py
-# Исключения - BaseError — базовый класс
+"""Исключения проекта.
+
+BaseError
+├── BankAccountError       — ошибки счёта
+│   ├── AccountFrozenError
+│   ├── AccountClosedError
+│   ├── InvalidOperationError
+│   ├── InsufficientFundsError
+│   └── AccountNotFoundError
+├── BankError              — ошибки банка
+│   ├── ClientNotFoundError
+│   ├── AuthenticationError
+│   ├── ClientBlockedError
+│   ├── SuspiciousActivityError
+│   └── OperationTimeError
+└── TransactionError       — ошибки транзакций
+    ├── TransactionStatusError
+    └── TemporaryTransactionError
+"""
+
 
 class BaseError(Exception):
-  """Базовый класс для ошибки банковского счета"""
+    """Базовый класс для всех ошибок проекта.
 
-  def __init__(self, message):
-    super().__init__(message)
-    self.code = self.__class__.__name__
+    Хранит код ошибки (имя класса) и сообщение.
+    str(ошибка) выглядит так: "code: <Класс>, message: <текст>".
+    """
 
-  def __str__(self):
-    return f"code: {self.code}, message: {self.args[0]}"
+    def __init__(self, message):
+        super().__init__(message)
+        self.code = self.__class__.__name__
 
-#  BankAccountError - класс ошибки для счета
-# и  четыре отдельных класса-наследника:
-# AccountFrozenError, AccountClosedError, InvalidOperationError, InsufficientFundsError
+    def __str__(self):
+        return f"code: {self.code}, message: {self.args[0]}"
+
+
+# ---------------------------------------------------------------------
+# Ошибки счёта
+# ---------------------------------------------------------------------
 
 class BankAccountError(BaseError):
-  pass
+    """Базовый класс для ошибок банковского счёта."""
+
 
 class AccountFrozenError(BankAccountError):
-  pass
+    """Операция по замороженному счёту запрещена."""
+
 
 class AccountClosedError(BankAccountError):
-  pass
+    """Операция по закрытому счёту запрещена."""
+
 
 class InvalidOperationError(BankAccountError):
-  pass
+    """Некорректная операция или неверные данные.
+
+    Например: неверный тип или значение, отрицательная сумма,
+    счёт не принадлежит банку, неизвестный тип транзакции.
+    """
+
 
 class InsufficientFundsError(BankAccountError):
-  pass
+    """Недостаточно средств на счёте для списания."""
+
 
 class AccountNotFoundError(BankAccountError):
-    pass
+    """Счёт с указанным ID не найден в банке."""
 
-# Исключения - BankError — базовый класс
+
+# ---------------------------------------------------------------------
+# Ошибки банка
+# ---------------------------------------------------------------------
+
 class BankError(BaseError):
-    """Базовое исключение для операций банка."""
-    pass
+    """Базовый класс для ошибок операций банка."""
+
 
 class ClientNotFoundError(BankError):
-    pass
+    """Клиент с указанным ID не найден в банке."""
+
 
 class AuthenticationError(BankError):
-    pass
+    """Неверные данные для входа (например, неправильный PIN-код)."""
+
 
 class ClientBlockedError(BankError):
-    pass
+    """Клиент заблокирован, операции для него запрещены."""
 
 
 class SuspiciousActivityError(BankError):
-    pass
+    """Обнаружена подозрительная активность, операция остановлена."""
 
 
 class OperationTimeError(BankError):
-    pass
+    """Операция запрещена в текущее время (ночной запрет)."""
 
 
-# Исключения - TransactionError — базовый класс для транзакций
+# ---------------------------------------------------------------------
+# Ошибки транзакций
+# ---------------------------------------------------------------------
+
 class TransactionError(BaseError):
-    """Базовое исключение для транзакций и их обработки."""
-    pass
+    """Базовый класс для ошибок транзакций и их обработки."""
 
 
 class TransactionStatusError(TransactionError):
-    """Недопустимый переход между статусами транзакции."""
-    pass
+    """Недопустимый переход между статусами транзакции.
+
+    Например: повторная отмена или обработка выполненной транзакции.
+    """
 
 
 class TemporaryTransactionError(TransactionError):
-    """Временная ошибка, допускающая повторную обработку."""
-    pass
+    """Временная ошибка: процессор повторит обработку транзакции."""
