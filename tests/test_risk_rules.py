@@ -19,19 +19,6 @@ NIGHT = datetime(2025, 6, 15, 2, 0)
 CONFIG = SecurityConfig()
 
 
-@pytest.fixture
-def accounts(bank, registered_client):
-    """Три счёта одного клиента. Открываем «днём» — ночью банк не работает."""
-    with patch(
-        "security.operation_time_guard.datetime",
-        **{"now.return_value": NOON},
-    ):
-        rub = bank.open_account(registered_client, AccountType.DEBET, Currency.RUB)
-        rub2 = bank.open_account(registered_client, AccountType.DEBET, Currency.RUB)
-        usd = bank.open_account(registered_client, AccountType.DEBET, Currency.USD)
-    return rub, rub2, usd
-
-
 def withdrawal(account, amount="100"):
     return Transaction(
         transaction_type=TransactionType.WITHDRAWAL,

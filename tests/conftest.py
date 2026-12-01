@@ -6,6 +6,11 @@ from bank.bank import Bank
 from client.client import Client
 from enums.enums import ClientStatus
 
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
+
+from enums.enums import AccountType, ClientStatus, Currency
+
 
 def _born_years_ago(years: int) -> date:
     today = date.today()
@@ -51,3 +56,17 @@ def bank():
 def registered_client(bank, client):
     bank.add_client(client)
     return client
+
+@pytest.fixture
+def accounts(bank, registered_client):
+    """Три счёта одного клиента: RUB, ещё RUB и USD.
+    Открываем «днём» — ночью банк не работает."""
+    noon = datetime(2025, 6, 15, 12, 0)
+    with patch(
+        "security.operation_time_guard.datetime",
+        **{"now.return_value": noon},
+    ):
+        rub = bank.open_account(registered_client, AccountType.DEBET, Currency.RUB)
+        rub2 = bank.open_account(registered_client, AccountType.DEBET, Currency.RUB)
+        usd = bank.open_account(registered_client, AccountType.DEBET, Currency.USD)
+    return rub, rub2, usd
