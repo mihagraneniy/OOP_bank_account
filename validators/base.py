@@ -176,3 +176,10 @@ class BaseValidator:
                 f"{field_name} должен быть {expected_type.__name__}, "
                 f"получен тип {type(value).__name__}"
             )
+
+    @staticmethod
+    def validate_non_empty_str(value, field_name: str = "строка") -> None:
+        """Строка, и не пустая (не из одних пробелов)."""
+        BaseValidator.validate_type(value, str, field_name)
+        if not value.strip():
+            raise InvalidOperationError(f"{field_name} не может быть пустым")

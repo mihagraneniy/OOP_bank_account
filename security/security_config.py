@@ -1,9 +1,15 @@
-# bank/security_config.py
+# security/security_config.py
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
+
+from enums.enums import Currency
+
 
 @dataclass(frozen=True)
 class SecurityConfig:
+    """Пороги и правила безопасности банка (одни на банк и его счета)."""
+
     # --- Аутентификация ---
     max_login_attempts: int = 3
 
@@ -18,6 +24,10 @@ class SecurityConfig:
     # --- Частота операций ---
     suspicious_frequency_threshold: int = 10
     suspicious_frequency_window_minutes: int = 10
+
+    # --- Крупная сумма ---
+    large_amount_threshold: Decimal = Decimal("100000")
+    large_amount_currency: Currency = Currency.RUB   # в какой валюте порог
 
     # --- Хранилище событий ---
     suspicious_actions_max: int = 10_000

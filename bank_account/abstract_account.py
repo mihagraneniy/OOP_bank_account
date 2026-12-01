@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from decimal import Decimal
 from uuid import UUID, uuid4
 from typing import Dict
-from bank.security_config import SecurityConfig
+from security.security_config import SecurityConfig
 
 from enums.enums import AccountStatus
 from validators import BaseValidator

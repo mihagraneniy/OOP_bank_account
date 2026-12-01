@@ -4,21 +4,23 @@ from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
+from audit.audit_log import AuditLog
 from bank.bank import Bank
-from bank.security_config import SecurityConfig
 from bank_account.bank_account import BankAccount
-from enums.enums import TransactionStatus, TransactionType
+from enums.enums import AuditEvent, AuditLevel, TransactionStatus, TransactionType
+from exceptions.exceptions import (
+    BaseError,
+    InvalidOperationError,
+    SuspiciousActivityError,
+    TemporaryTransactionError,
+)
+from security.security_config import SecurityConfig
+from security.security_manager import SecurityManager
 from transaction.currency_converter import CurrencyConverter
 from transaction.processor_config import ProcessorConfig
 from transaction.transaction import Transaction
 from transaction.transaction_queue import TransactionQueue
 from validators import AccountValidator, BaseValidator
-
-from exceptions.exceptions import (
-    BaseError,
-    InvalidOperationError,
-    TemporaryTransactionError,
-)
 
 
 class TransactionProcessor:
@@ -28,10 +30,19 @@ class TransactionProcessor:
     def __init__(
         self,
         config: ProcessorConfig,
-        currency_converter: CurrencyConverter
+        currency_converter: CurrencyConverter,
+        *,
+        security: SecurityManager | None = None,
+        audit_log: AuditLog | None = None,
     ) -> None:
+        """security  — охранник: блокирует операции с высоким риском;
+        audit_log — журнал: выполненные (INFO) и упавшие (ERROR) операции.
+        Оба необязательны: без них процессор работает как в дне 4.
+        """
         self.config = config
         self.currency_converter = currency_converter
+        self.security = security
+        self.audit_log = audit_log
         self._handlers = {
             TransactionType.DEPOSIT: self._process_deposit,
             TransactionType.WITHDRAWAL: self._process_withdrawal,
@@ -66,6 +77,15 @@ class TransactionProcessor:
         # Переводим в обработку
         transaction.mark_processing()
 
+        # Охранник. Проверяем ПОСЛЕ mark_processing:
+        # из PENDING в FAILED перейти нельзя, из PROCESSING — можно.
+        if self.security is not None:
+            try:
+                self.security.check(transaction)
+            except SuspiciousActivityError as exc:
+                transaction.mark_failed(str(exc))  # CRITICAL уже записал охранник
+                return
+
         for _ in range(self.config.max_attempts):
             transaction.increment_attempt()
             try:
@@ -74,6 +94,7 @@ class TransactionProcessor:
                 # Временная ошибка: пробуем ещё раз, пока есть попытки.
                 if transaction.attempt_count >= self.config.max_attempts:
                     transaction.mark_failed(str(exc))
+                    self._audit_failed(transaction, exc)
                     return
             except BaseError as exc:
                 # Бизнес-ошибка (нет денег, счёт заморожен, ночь...):
@@ -86,9 +107,17 @@ class TransactionProcessor:
                 # str(exc) у ошибок проекта — "code: <Класс>, message: <текст>",
                 # так что причина всегда непустая и видно тип ошибки.
                 transaction.mark_failed(str(exc))
+                self._audit_failed(transaction, exc)
                 return
             else:
                 transaction.mark_completed()
+                self._audit(
+                    AuditLevel.INFO,
+                    AuditEvent.TRANSACTION_COMPLETED,
+                    "Транзакция выполнена",
+                    transaction,
+                    fee=str(transaction.fee),
+                )
                 return
 
     # ------------------------------------------------------------------
@@ -403,3 +432,30 @@ class TransactionProcessor:
             raise InvalidOperationError(
                 f"Счёт {field_name} не принадлежит указанному банку"
             )
+
+    # ------------------------------------------------------------------
+    # Журнал аудита
+    # ------------------------------------------------------------------
+
+    def _audit(
+        self,
+        level: AuditLevel,
+        event: AuditEvent,
+        message: str,
+        transaction: Transaction,
+        **details,
+    ) -> None:
+        """Запись в журнал, если он подключён."""
+        if self.audit_log is not None:
+            self.audit_log.log_transaction(
+                level, event, message, transaction, details=details
+            )
+
+    def _audit_failed(self, transaction: Transaction, exc: BaseError) -> None:
+        self._audit(
+            AuditLevel.ERROR,
+            AuditEvent.TRANSACTION_FAILED,
+            transaction.reason,
+            transaction,
+            error=exc.code,  # имя класса ошибки — для статистики ошибок
+        )

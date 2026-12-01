@@ -22,7 +22,7 @@ from exceptions.exceptions import OperationTimeError
 def clock_at(hour):
     """Подменяет текущее время в модуле декоратора."""
     return patch(
-        "decorators.operation_time_guard.datetime",
+        "security.operation_time_guard.datetime",
         **{"now.return_value": datetime(2025, 6, 15, hour, 0)},
     )
 

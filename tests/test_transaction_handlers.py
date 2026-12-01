@@ -36,7 +36,7 @@ def daytime():
     autouse=True — фикстура включается сама, для каждого теста.
     """
     with patch(
-        "decorators.operation_time_guard.datetime",
+        "security.operation_time_guard.datetime",
         **{"now.return_value": datetime(2025, 6, 15, 12, 0)},
     ):
         yield

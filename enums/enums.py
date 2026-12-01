@@ -1,5 +1,5 @@
 # enums/enums.py
-from enum import Enum
+from enum import Enum, IntEnum
 
 
 # Статус счёта: определяет, можно ли проводить операции по счёту
@@ -74,3 +74,33 @@ class TransactionPriority(Enum):
     LOW = "low"         # низкий — в последнюю очередь
     NORMAL = "normal"   # обычный (по умолчанию)
     HIGH = "high"       # высокий — в первую очередь
+
+
+class AuditLevel(IntEnum):
+    """Уровень записи аудита: чем больше число, тем важнее."""
+    INFO = 1
+    WARNING = 2
+    ERROR = 3
+    CRITICAL = 4
+
+
+class RiskLevel(IntEnum):
+    """Уровень риска операции."""
+    LOW = 1
+    MEDIUM = 2
+    HIGH = 3
+
+
+class AuditEvent(str, Enum):
+    """Коды событий журнала аудита.
+
+    Наследник str: каждый член — одновременно строка. Поэтому его можно
+    положить в AuditEntry.event (там проверка на str), записать в JSON
+    и сравнить со строкой, прочитанной из файла:
+        AuditEvent.RISK_BLOCKED == "risk.blocked"  → True
+    StrEnum появился только в Python 3.11, а CI проверяет и 3.10.
+    """
+    TRANSACTION_COMPLETED = "transaction.completed"
+    TRANSACTION_FAILED = "transaction.failed"
+    RISK_SUSPICIOUS = "risk.suspicious"
+    RISK_BLOCKED = "risk.blocked"
