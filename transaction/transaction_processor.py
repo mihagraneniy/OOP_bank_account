@@ -161,16 +161,23 @@ class TransactionProcessor:
             now = datetime.now()
             night_config = self._night_config(sender_bank, receiver_bank, now)
             if night_config is not None:
+                until = self._next_morning(night_config, now)
                 try:
-                    transaction.reschedule(
-                        self._next_morning(night_config, now)
-                    )
+                    transaction.reschedule(until)
                 except BaseError:
                     report["skipped"].append(transaction)
                     continue
                 # Возвращаем в очередь. Она SCHEDULED, поэтому
                 # pop_next не отдаст её до утра — бесконечного цикла нет.
-                queue.add(transaction)
+                # requeue, а не add: «поставлена в очередь» уже записано.
+                queue.requeue(transaction)
+                self._audit(
+                    AuditLevel.INFO,
+                    AuditEvent.TRANSACTION_POSTPONED,
+                    f"Ночь: отложена до {until:%H:%M}",
+                    transaction,
+                    until=until.isoformat(),
+                )
                 report["postponed"].append(transaction)
                 continue
 

@@ -2,9 +2,11 @@
 import heapq
 from datetime import datetime
 
+from audit.audit_log import AuditLog
+from enums.enums import AuditEvent, AuditLevel, TransactionPriority, TransactionStatus
 from transaction.transaction import Transaction
-from enums.enums import TransactionPriority, TransactionStatus
 from validators import TransactionValidator
+
 
 class TransactionQueue:
 
@@ -14,13 +16,15 @@ class TransactionQueue:
         TransactionPriority.LOW: 2,
     }
 
-    def __init__(self):
+    def __init__(self, audit_log: AuditLog | None = None):
+        """audit_log — журнал: «поставлена в очередь», «отменена»."""
         self._queue = []
         self._counter = 0
         self._transactions = {}
-
+        self.audit_log = audit_log
 
     def add(self, transaction: Transaction) -> None:
+        """Новая транзакция в очередь (пишется в журнал)."""
         TransactionValidator.validate_types(transaction=transaction)
 
         if transaction.id in self._transactions:
@@ -28,13 +32,30 @@ class TransactionQueue:
                 f"Транзакция {transaction.id} уже находится в очереди!"
             )
 
-        priority = self.PRIORITY_ORDER[transaction.priority]
-
-        heapq.heappush(
-            self._queue,
-            (priority, self._counter, transaction)
+        self._push(transaction)
+        self._audit(
+            AuditEvent.TRANSACTION_QUEUED,
+            "Транзакция поставлена в очередь",
+            transaction,
+            priority=transaction.priority.name,
+            scheduled_at=(
+                transaction.scheduled_at.isoformat()
+                if transaction.scheduled_at else None
+            ),
         )
 
+    def requeue(self, transaction: Transaction) -> None:
+        """Вернуть в очередь отложенную транзакцию.
+
+        В журнал НЕ пишем: процессор уже записал «отложена до утра»,
+        а «поставлена в очередь» второй раз только запутает.
+        """
+        TransactionValidator.validate_types(transaction=transaction)
+        self._push(transaction)
+
+    def _push(self, transaction: Transaction) -> None:
+        priority = self.PRIORITY_ORDER[transaction.priority]
+        heapq.heappush(self._queue, (priority, self._counter, transaction))
         self._counter += 1
         self._transactions[transaction.id] = transaction
 
@@ -82,6 +103,9 @@ class TransactionQueue:
             return False
 
         transaction.cancel()
+        self._audit(
+            AuditEvent.TRANSACTION_CANCELLED, "Транзакция отменена", transaction
+        )
 
         return True
 
@@ -119,3 +143,10 @@ class TransactionQueue:
 
     def __len__(self)-> int:
         return len(self._queue)
+
+    def _audit(self, event, message, transaction, **details) -> None:
+        """Запись в журнал, если он подключён."""
+        if self.audit_log is not None:
+            self.audit_log.log_transaction(
+                AuditLevel.INFO, event, message, transaction, details=details
+            )
