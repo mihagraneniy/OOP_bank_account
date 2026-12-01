@@ -89,3 +89,18 @@ class RiskLevel(IntEnum):
     LOW = 1
     MEDIUM = 2
     HIGH = 3
+
+
+class AuditEvent(str, Enum):
+    """Коды событий журнала аудита.
+
+    Наследник str: каждый член — одновременно строка. Поэтому его можно
+    положить в AuditEntry.event (там проверка на str), записать в JSON
+    и сравнить со строкой, прочитанной из файла:
+        AuditEvent.RISK_BLOCKED == "risk.blocked"  → True
+    StrEnum появился только в Python 3.11, а CI проверяет и 3.10.
+    """
+    TRANSACTION_COMPLETED = "transaction.completed"
+    TRANSACTION_FAILED = "transaction.failed"
+    RISK_SUSPICIOUS = "risk.suspicious"
+    RISK_BLOCKED = "risk.blocked"

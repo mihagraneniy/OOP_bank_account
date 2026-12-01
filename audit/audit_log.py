@@ -1,9 +1,8 @@
-﻿# audit/audit_log.py
-from datetime import datetime
-from uuid import UUID
-
+# audit/audit_log.py
 import json
+from datetime import datetime
 from pathlib import Path
+from uuid import UUID
 
 from audit.audit_entry import AuditEntry
 from audit.audit_filter import AuditFilter
@@ -24,6 +23,7 @@ class AuditLog:
 
         if self._path is not None and self._path.exists():
             self._load()
+
     # ---------- запись ----------
 
     def log(
@@ -69,6 +69,38 @@ class AuditLog:
     def critical(self, event: str, message: str, **kwargs) -> AuditEntry:
         return self.log(AuditLevel.CRITICAL, event, message, **kwargs)
 
+    def log_transaction(
+        self,
+        level: AuditLevel,
+        event: str,
+        message: str,
+        transaction,
+        *,
+        details: dict | None = None,
+        timestamp: datetime | None = None,
+    ) -> AuditEntry:
+        """Запись о транзакции: клиент, счёт, ID, сумма — берутся из неё.
+
+        transaction без аннотации типа: audit не должен зависеть от
+        пакета transaction («утиная типизация» — нужны только атрибуты).
+        """
+        account = transaction.sender or transaction.receiver
+        base = {
+            "type": transaction.transaction_type.name,
+            "amount": str(transaction.amount),
+            "currency": transaction.currency.value,
+        }
+        return self.log(
+            level,
+            event,
+            message,
+            client_id=account.owner.id if account is not None else None,
+            account_id=account.id if account is not None else None,
+            transaction_id=transaction.id,
+            details={**base, **(details or {})},
+            timestamp=timestamp,
+        )
+
     # ---------- чтение ----------
 
     @property
@@ -99,7 +131,7 @@ class AuditLog:
                 )
         return [entry for entry in self._entries if criteria.matches(entry)]
 
-        # ---------- файл ----------
+    # ---------- файл ----------
 
     def _append_to_file(self, entry: AuditEntry) -> None:
         line = json.dumps(entry.to_dict(), ensure_ascii=False, default=str)

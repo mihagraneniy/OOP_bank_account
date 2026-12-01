@@ -1,15 +1,14 @@
 # tests/conftest.py
-import pytest
-from datetime import date, timedelta
-from uuid import uuid4
-from bank.bank import Bank
-from client.client import Client
-from enums.enums import ClientStatus
-
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
+from decimal import Decimal
 from unittest.mock import patch
 
+import pytest
+
+from bank.bank import Bank
+from client.client import Client
 from enums.enums import AccountType, ClientStatus, Currency
+from transaction.transaction import Transaction
 
 
 def _born_years_ago(years: int) -> date:
@@ -58,15 +57,36 @@ def registered_client(bank, client):
     return client
 
 @pytest.fixture
-def accounts(bank, registered_client):
+def accounts(bank, client):
     """Три счёта одного клиента: RUB, ещё RUB и USD.
-    Открываем «днём» — ночью банк не работает."""
+
+    И регистрацию клиента, и открытие счетов делаем «днём»:
+    ночью банк не работает, а CI может запуститься в 02:00.
+    """
     noon = datetime(2025, 6, 15, 12, 0)
     with patch(
         "security.operation_time_guard.datetime",
         **{"now.return_value": noon},
     ):
-        rub = bank.open_account(registered_client, AccountType.DEBET, Currency.RUB)
-        rub2 = bank.open_account(registered_client, AccountType.DEBET, Currency.RUB)
-        usd = bank.open_account(registered_client, AccountType.DEBET, Currency.USD)
+        bank.add_client(client)
+        rub = bank.open_account(client, AccountType.DEBET, Currency.RUB)
+        rub2 = bank.open_account(client, AccountType.DEBET, Currency.RUB)
+        usd = bank.open_account(client, AccountType.DEBET, Currency.USD)
     return rub, rub2, usd
+
+
+@pytest.fixture
+def make_transaction():
+    """Фабрика транзакций: валюта — по счёту.
+        make_transaction(TransactionType.WITHDRAWAL, "100", sender=rub)
+    """
+    def _factory(transaction_type, amount, sender=None, receiver=None, **kwargs):
+        return Transaction(
+            transaction_type=transaction_type,
+            amount=Decimal(amount),
+            currency=(sender or receiver).currency,
+            sender=sender,
+            receiver=receiver,
+            **kwargs,
+        )
+    return _factory
