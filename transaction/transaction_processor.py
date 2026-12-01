@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from bank.bank import Bank
-from bank.security_config import SecurityConfig
+from security.security_config import SecurityConfig
 from bank_account.bank_account import BankAccount
 from enums.enums import TransactionStatus, TransactionType
 from transaction.currency_converter import CurrencyConverter

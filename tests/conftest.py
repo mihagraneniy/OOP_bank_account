@@ -25,7 +25,7 @@ def make_client():
     """
     def _factory(**overrides) -> Client:
         defaults = dict(
-            status=next(iter(ClientStatus)),
+            status=ClientStatus.ACTIVE,
             name="Иван Иванов",
             birth_date=_born_years_ago(30),   # валидный возраст ≥ 18
             phone="+79990001122",

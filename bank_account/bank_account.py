@@ -8,8 +8,8 @@ from enums.enums import Currency, AccountStatus
 from exceptions.exceptions import InsufficientFundsError
 from validators import BaseValidator, AccountValidator
 
-from bank.security_config import SecurityConfig
-from decorators.operation_time_guard import operation_time_guard
+from security.security_config import SecurityConfig
+from security.operation_time_guard import operation_time_guard
 
 class BankAccount(AbstractAccount):
 

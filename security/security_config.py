@@ -1,13 +1,15 @@
-# bank/security_config.py
+# security/security_config.py
 from dataclasses import dataclass
 from datetime import datetime
-
 from decimal import Decimal
 
 from enums.enums import Currency
 
+
 @dataclass(frozen=True)
 class SecurityConfig:
+    """Пороги и правила безопасности банка (одни на банк и его счета)."""
+
     # --- Аутентификация ---
     max_login_attempts: int = 3
 

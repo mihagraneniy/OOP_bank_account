@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from bank.security_config import SecurityConfig
+from security.security_config import SecurityConfig
 from enums.enums import AccountType, Currency, TransactionType
 from exceptions.exceptions import InvalidOperationError
 from risk import FrequencyRule, LargeAmountRule, NewRecipientRule, NightRule, RiskRule
@@ -23,7 +23,7 @@ CONFIG = SecurityConfig()
 def accounts(bank, registered_client):
     """Три счёта одного клиента. Открываем «днём» — ночью банк не работает."""
     with patch(
-        "decorators.operation_time_guard.datetime",
+        "security.operation_time_guard.datetime",
         **{"now.return_value": NOON},
     ):
         rub = bank.open_account(registered_client, AccountType.DEBET, Currency.RUB)

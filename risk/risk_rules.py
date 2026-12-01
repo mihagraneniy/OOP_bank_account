@@ -12,7 +12,7 @@ from collections import deque
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from bank.security_config import SecurityConfig
+from security.security_config import SecurityConfig
 from enums.enums import TransactionType
 from risk.risk_result import RiskHit
 from transaction.currency_converter import CurrencyConverter

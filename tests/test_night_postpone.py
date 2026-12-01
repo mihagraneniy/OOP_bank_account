@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
-from bank.security_config import SecurityConfig
+from security.security_config import SecurityConfig
 from enums.enums import AccountType, Currency, TransactionStatus, TransactionType
 from exceptions.exceptions import TransactionStatusError
 from transaction.currency_converter import CurrencyConverter
@@ -24,7 +24,7 @@ MORNING = datetime(2025, 6, 15, 6, 0)
 
 # Все модули, которые сами спрашивают «который час».
 CLOCK_MODULES = [
-    "decorators.operation_time_guard",
+    "security.operation_time_guard",
     "transaction.transaction_processor",
     "transaction.transaction_queue",
     "transaction.transaction",

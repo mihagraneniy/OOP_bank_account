@@ -7,7 +7,7 @@ from uuid import uuid4
 from decimal import Decimal
 
 from bank.bank import Bank
-from bank.security_config import SecurityConfig
+from security.security_config import SecurityConfig
 from enums.enums import (
     AccountStatus,
     AccountType,
@@ -50,7 +50,7 @@ def clock_at(hour, minute=0):
     """Подменяет текущее время для проверки ночного запрета."""
     return patch(
         # Время проверяет декоратор, поэтому подменяем datetime в его модуле.
-        "decorators.operation_time_guard.datetime",
+        "security.operation_time_guard.datetime",
         **{
             "now.return_value": datetime(2025, 6, 15, hour, minute)
         }

@@ -24,11 +24,11 @@ from exceptions.exceptions import (
     ClientBlockedError,
 )
 
-from decorators.operation_time_guard import operation_time_guard
+from security.operation_time_guard import operation_time_guard
 from validators import BankValidator
 
-from .security_config import SecurityConfig
-from .suspicious_action import SuspiciousAction
+from security.security_config import SecurityConfig
+from security.suspicious_action import SuspiciousAction
 
 
 class Bank:
