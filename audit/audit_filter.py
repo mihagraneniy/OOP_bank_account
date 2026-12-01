@@ -1,4 +1,4 @@
-﻿# audit/audit_filter.py
+# audit/audit_filter.py
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID

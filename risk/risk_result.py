@@ -1,1 +1,1 @@
-﻿# risk/risk_result.py
+# risk/risk_result.py
