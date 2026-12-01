@@ -56,6 +56,11 @@ class ReportBuilder:
         self._audit = AuditReport(audit_log)
         self._top = top
 
+    @property
+    def history(self) -> TransactionHistory:
+        """История — нужна графику движения баланса."""
+        return self._history
+
     # ---------- по клиенту ----------
 
     def client_report(self, client_id: UUID) -> Report:
