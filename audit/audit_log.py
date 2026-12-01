@@ -1,4 +1,4 @@
-﻿# audit/audit_log.py
+# audit/audit_log.py
 from datetime import datetime
 from uuid import UUID
 

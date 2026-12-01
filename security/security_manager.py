@@ -1,1 +1,1 @@
-﻿# security/security_manager.py
+# security/security_manager.py

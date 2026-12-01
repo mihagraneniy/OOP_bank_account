@@ -1,1 +1,1 @@
-﻿# risk/risk_rules.py
+# risk/risk_rules.py
