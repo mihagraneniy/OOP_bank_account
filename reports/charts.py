@@ -123,9 +123,11 @@ def save_charts(
             ylabel="количество",
         ),
     }
-    for account in accounts:
+    # Номер по порядку, а не хвост ID: у двух счетов последние
+    # символы ID могут совпасть, и один график затёр бы другой.
+    for number, account in enumerate(accounts, start=1):
         currency = account.currency.value
-        charts[f"line_balance_{str(account.id)[-4:]}.png"] = balance_chart(
+        charts[f"line_balance_{number}_{currency}.png"] = balance_chart(
             f"Баланс: {account.owner.name}, {currency}",
             builder.history.balance_series(account.id),
             currency=currency,

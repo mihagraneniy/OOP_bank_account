@@ -138,7 +138,7 @@ def test_save_charts(world, tmp_path):
             "pie_types.png",
             "bar_top_clients.png",
             "bar_errors.png",
-            f"line_balance_{str(rub.id)[-4:]}.png",
+            "line_balance_1_RUB.png",
         ]
     )
     for path in paths:
