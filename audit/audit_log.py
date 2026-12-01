@@ -1,1 +1,89 @@
 ﻿# audit/audit_log.py
+from datetime import datetime
+from uuid import UUID
+
+from audit.audit_entry import AuditEntry
+from audit.audit_filter import AuditFilter
+from enums.enums import AuditLevel
+from exceptions.exceptions import InvalidOperationError
+from validators import BaseValidator
+
+
+class AuditLog:
+    """Журнал аудита: хранит записи и ищет по ним."""
+
+    def __init__(self) -> None:
+        self._entries: list[AuditEntry] = []
+
+    # ---------- запись ----------
+
+    def log(
+        self,
+        level: AuditLevel,
+        event: str,
+        message: str,
+        *,
+        client_id: UUID | None = None,
+        account_id: UUID | None = None,
+        transaction_id: UUID | None = None,
+        details: dict | None = None,
+        timestamp: datetime | None = None,
+    ) -> AuditEntry:
+        """Создаёт запись, кладёт в журнал и возвращает её.
+
+        timestamp=None — «сейчас» (в момент вызова log).
+        """
+        entry = AuditEntry(
+            level=level,
+            event=event,
+            message=message,
+            client_id=client_id,
+            account_id=account_id,
+            transaction_id=transaction_id,
+            details=dict(details) if details else {},
+            timestamp=timestamp if timestamp is not None else datetime.now(),
+        )
+        self._entries.append(entry)
+        return entry
+
+    def info(self, event: str, message: str, **kwargs) -> AuditEntry:
+        return self.log(AuditLevel.INFO, event, message, **kwargs)
+
+    def warning(self, event: str, message: str, **kwargs) -> AuditEntry:
+        return self.log(AuditLevel.WARNING, event, message, **kwargs)
+
+    def error(self, event: str, message: str, **kwargs) -> AuditEntry:
+        return self.log(AuditLevel.ERROR, event, message, **kwargs)
+
+    def critical(self, event: str, message: str, **kwargs) -> AuditEntry:
+        return self.log(AuditLevel.CRITICAL, event, message, **kwargs)
+
+    # ---------- чтение ----------
+
+    @property
+    def entries(self) -> list[AuditEntry]:
+        """Копия списка: снаружи журнал не испортить."""
+        return list(self._entries)
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def filter(
+        self,
+        criteria: AuditFilter | None = None,
+        **conditions,
+    ) -> list[AuditEntry]:
+        """Записи под условия.
+
+        Готовый фильтр:     log.filter(AuditFilter(min_level=AuditLevel.ERROR))
+        Условия по имени:   log.filter(min_level=AuditLevel.ERROR)
+        """
+        if criteria is None:
+            criteria = AuditFilter(**conditions)
+        else:
+            BaseValidator.validate_type(criteria, AuditFilter, "criteria")
+            if conditions:
+                raise InvalidOperationError(
+                    "Передайте либо AuditFilter, либо условия по имени"
+                )
+        return [entry for entry in self._entries if criteria.matches(entry)]
