@@ -2,6 +2,9 @@
 from datetime import datetime
 from uuid import UUID
 
+import json
+from pathlib import Path
+
 from audit.audit_entry import AuditEntry
 from audit.audit_filter import AuditFilter
 from enums.enums import AuditLevel
@@ -12,9 +15,15 @@ from validators import BaseValidator
 class AuditLog:
     """Журнал аудита: хранит записи и ищет по ним."""
 
-    def __init__(self) -> None:
+    def __init__(self, path: str | Path | None = None) -> None:
+        """path=None — журнал только в памяти.
+        path задан — записи дописываются в файл, старые читаются при создании.
+        """
         self._entries: list[AuditEntry] = []
+        self._path = Path(path) if path is not None else None
 
+        if self._path is not None and self._path.exists():
+            self._load()
     # ---------- запись ----------
 
     def log(
@@ -44,6 +53,8 @@ class AuditLog:
             timestamp=timestamp if timestamp is not None else datetime.now(),
         )
         self._entries.append(entry)
+        if self._path is not None:
+            self._append_to_file(entry)
         return entry
 
     def info(self, event: str, message: str, **kwargs) -> AuditEntry:
@@ -87,3 +98,25 @@ class AuditLog:
                     "Передайте либо AuditFilter, либо условия по имени"
                 )
         return [entry for entry in self._entries if criteria.matches(entry)]
+
+        # ---------- файл ----------
+
+    def _append_to_file(self, entry: AuditEntry) -> None:
+        line = json.dumps(entry.to_dict(), ensure_ascii=False, default=str)
+        with self._path.open("a", encoding="utf-8") as file:
+            file.write(line + "\n")
+
+    def _load(self) -> None:
+        with self._path.open(encoding="utf-8") as file:
+            for number, line in enumerate(file, start=1):
+                line = line.strip()
+                if not line:
+                    continue          # пустые строки пропускаем
+                try:
+                    data = json.loads(line)
+                    entry = AuditEntry.from_dict(data)
+                except (json.JSONDecodeError, KeyError, ValueError) as error:
+                    raise InvalidOperationError(
+                        f"Журнал {self._path} повреждён в строке {number}: {error}"
+                    ) from error
+                self._entries.append(entry)
