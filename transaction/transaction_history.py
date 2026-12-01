@@ -3,10 +3,17 @@
 
 В журнале аудита операция записана на отправителя. История видит
 обе стороны: перевод Ивана → Петру есть и у Ивана, и у Петра.
+
+Ещё история запоминает баланс счетов после каждой операции —
+это точки для графика движения баланса (balance_series).
 """
 
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
+from bank_account.abstract_account import AbstractAccount
 from enums.enums import HistoryDirection, TransactionStatus
 from exceptions.exceptions import InvalidOperationError
 from transaction.transaction import Transaction
@@ -28,12 +35,25 @@ def _account_id(account) -> UUID | None:
     return account.id if account is not None else None
 
 
+@dataclass(frozen=True)
+class BalancePoint:
+    """Точка графика баланса.
+
+    transaction_id=None — стартовая точка (snapshot), до операций.
+    """
+
+    balance: Decimal
+    at: datetime | None = None
+    transaction_id: UUID | None = None
+
+
 class TransactionHistory:
     """Завершённые транзакции в порядке обработки."""
 
     def __init__(self) -> None:
         self._transactions: list[Transaction] = []
         self._ids: set[UUID] = set()
+        self._balances: dict[UUID, list[BalancePoint]] = {}  # счёт → точки
 
     def record(self, transaction: Transaction) -> None:
         """Добавить завершённую транзакцию (COMPLETED, FAILED или CANCELLED)."""
@@ -49,6 +69,19 @@ class TransactionHistory:
             )
         self._transactions.append(transaction)
         self._ids.add(transaction.id)
+
+        # Процессор пишет в историю сразу после операции, поэтому
+        # текущий баланс счетов — это баланс «после» этой транзакции.
+        for account in (transaction.sender, transaction.receiver):
+            if account is not None:
+                self._add_point(
+                    account,
+                    BalancePoint(
+                        balance=account.balance,
+                        at=transaction.processed_at,
+                        transaction_id=transaction.id,
+                    ),
+                )
 
     @property
     def transactions(self) -> list[Transaction]:
@@ -99,6 +132,19 @@ class TransactionHistory:
         if is_receiver:
             return HistoryDirection.INCOMING
         raise InvalidOperationError("Транзакция не относится к этому клиенту")
+
+    def snapshot(self, account, at: datetime | None = None) -> None:
+        """Стартовая точка графика: баланс счёта до операций."""
+        BaseValidator.validate_type(account, AbstractAccount, "account")
+        self._add_point(account, BalancePoint(balance=account.balance, at=at))
+
+    def balance_series(self, account_id: UUID) -> list[BalancePoint]:
+        """Баланс счёта по шагам: старт (если был snapshot) и после операций."""
+        BaseValidator.validate_uuid(account_id, "account_id")
+        return list(self._balances.get(account_id, []))
+
+    def _add_point(self, account, point: BalancePoint) -> None:
+        self._balances.setdefault(account.id, []).append(point)
 
     def _with_status(self, status: TransactionStatus | None) -> list[Transaction]:
         if status is None:

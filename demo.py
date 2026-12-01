@@ -6,6 +6,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 
 from audit import AuditLog, AuditReport
 from bank.bank import Bank
@@ -14,6 +15,13 @@ from client.client import Client
 from enums.enums import AccountType, Currency, TransactionStatus
 from enums.enums import TransactionType as T
 from exceptions.exceptions import OperationTimeError
+from reports import (
+    ReportBuilder,
+    export_to_csv,
+    export_to_json,
+    export_to_text,
+    save_charts,
+)
 from risk import RiskAnalyzer
 from security.security_manager import SecurityManager
 from transaction.currency_converter import CurrencyConverter
@@ -67,7 +75,8 @@ def describe(t: Transaction) -> str:
     return f"{t.transaction_type.value} {money(t.amount, t.currency)} ({people})"
 
 
-def main() -> int:
+def main(output_dir: str | Path = "output") -> int:
+    """output_dir — куда сохранить отчёты и графики (тесты передают tmp_path)."""
     bank = Bank("Демо-банк")
     now = datetime.now()
     print(f"🏦 {bank.name}, {now:%d.%m.%Y %H:%M}")
@@ -130,6 +139,9 @@ def main() -> int:
     audit_log = AuditLog()
     history = TransactionHistory()
     converter = CurrencyConverter()
+    # Стартовые точки для графика баланса — до всех операций.
+    for account in rub + usd:
+        history.snapshot(account)
     queue = TransactionQueue(audit_log=audit_log)
     for t in transactions:
         queue.add(t)
@@ -192,6 +204,27 @@ def main() -> int:
     for currency, amount in report.total_balance().items():
         print(f"  {money(amount, currency)}")
     print(f"  Итого: {money(report.total_balance_converted())}")
+
+    # 7. Экспорт: три отчёта в JSON, CSV и текст + графики.
+    print("\n== 6. Экспорт ==")
+    out = Path(output_dir)
+    builder = ReportBuilder(bank, history, audit_log, converter)
+    reports = [
+        builder.client_report(ivan.id),
+        builder.bank_report(),
+        builder.risk_report(),
+    ]
+    csv_files = []
+    for rep in reports:  # не report: это имя уже занято BankReport выше
+        name = rep.kind.name.lower()  # client / bank / risk
+        export_to_json(rep, out / f"{name}.json")
+        export_to_text(rep, out / f"{name}.txt")
+        csv_files += export_to_csv(rep, out / "csv")
+        print(f"💾 {rep.title}: {name}.json, {name}.txt")
+
+    charts = save_charts(builder, out / "charts", accounts=[rub[0], usd[0]])
+    print(f"💾 CSV-таблиц: {len(csv_files)}, графиков: {len(charts)}")
+    print(f"📂 Всё сохранено в папку: {out.resolve()}")
     return 0
 
 

@@ -114,3 +114,10 @@ class HistoryDirection(Enum):
     INCOMING = "Зачисление"
     OUTGOING = "Списание"
     INTERNAL = "Между своими счетами"
+
+
+class ReportKind(Enum):
+    """Вид отчёта."""
+    CLIENT = "Отчёт по клиенту"
+    BANK = "Отчёт по банку"
+    RISK = "Отчёт по рискам"
