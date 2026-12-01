@@ -107,3 +107,10 @@ class AuditEvent(str, Enum):
     TRANSACTION_FAILED = "transaction.failed"
     RISK_SUSPICIOUS = "risk.suspicious"
     RISK_BLOCKED = "risk.blocked"
+
+
+class HistoryDirection(Enum):
+    """Направление операции для конкретного клиента."""
+    INCOMING = "Зачисление"
+    OUTGOING = "Списание"
+    INTERNAL = "Между своими счетами"

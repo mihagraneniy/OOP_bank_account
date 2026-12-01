@@ -19,6 +19,7 @@ from security.security_manager import SecurityManager
 from transaction.currency_converter import CurrencyConverter
 from transaction.processor_config import ProcessorConfig
 from transaction.transaction import Transaction
+from transaction.transaction_history import TransactionHistory
 from transaction.transaction_queue import TransactionQueue
 from validators import AccountValidator, BaseValidator
 
@@ -34,15 +35,18 @@ class TransactionProcessor:
         *,
         security: SecurityManager | None = None,
         audit_log: AuditLog | None = None,
+        history: TransactionHistory | None = None,
     ) -> None:
         """security  — охранник: блокирует операции с высоким риском;
-        audit_log — журнал: выполненные (INFO) и упавшие (ERROR) операции.
-        Оба необязательны: без них процессор работает как в дне 4.
+        audit_log — журнал: выполненные (INFO) и упавшие (ERROR) операции;
+        history   — история: каждая завершённая транзакция.
+        Все необязательны: без них процессор работает как в дне 4.
         """
         self.config = config
         self.currency_converter = currency_converter
         self.security = security
         self.audit_log = audit_log
+        self.history = history
         self._handlers = {
             TransactionType.DEPOSIT: self._process_deposit,
             TransactionType.WITHDRAWAL: self._process_withdrawal,
@@ -76,7 +80,15 @@ class TransactionProcessor:
             )
         # Переводим в обработку
         transaction.mark_processing()
+        self._run(transaction, handler, sender_bank, receiver_bank)
 
+        # Сюда доходит каждая транзакция, которую начали обрабатывать:
+        # она уже COMPLETED или FAILED.
+        if self.history is not None:
+            self.history.record(transaction)
+
+    def _run(self, transaction, handler, sender_bank, receiver_bank) -> None:
+        """Охранник + попытки обработчика. Итог — COMPLETED или FAILED."""
         # Охранник. Проверяем ПОСЛЕ mark_processing:
         # из PENDING в FAILED перейти нельзя, из PROCESSING — можно.
         if self.security is not None:
