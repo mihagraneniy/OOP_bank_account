@@ -100,7 +100,17 @@ class AuditEvent(str, Enum):
         AuditEvent.RISK_BLOCKED == "risk.blocked"  → True
     StrEnum появился только в Python 3.11, а CI проверяет и 3.10.
     """
+    TRANSACTION_QUEUED = "transaction.queued"
+    TRANSACTION_POSTPONED = "transaction.postponed"
+    TRANSACTION_CANCELLED = "transaction.cancelled"
     TRANSACTION_COMPLETED = "transaction.completed"
     TRANSACTION_FAILED = "transaction.failed"
     RISK_SUSPICIOUS = "risk.suspicious"
     RISK_BLOCKED = "risk.blocked"
+
+
+class HistoryDirection(Enum):
+    """Направление операции для конкретного клиента."""
+    INCOMING = "Зачисление"
+    OUTGOING = "Списание"
+    INTERNAL = "Между своими счетами"
